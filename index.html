@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full select-none">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Maya - Pengamatan Sel Hewan & Tumbuhan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        tech: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        lab: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                            950: '#022c22',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Modern cinematic and futuristic glows */
+        .glow-green {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+        }
+        .glow-text-green {
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(16, 185, 129, 0.15);
+        }
+        /* Custom scrollbar to maintain 16:9 UI fidelity */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(16, 185, 129, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.3);
+            border-radius: 3px;
+        }
+        /* Lock view on 16:9 canvas to prevent overflow */
+        #viewport-wrapper {
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 flex items-center justify-center min-h-screen overflow-hidden font-sans">
+
+    <!-- Scale Outer Container to match 16:9 perfectly -->
+    <div id="viewport-wrapper" class="relative overflow-hidden bg-white flex flex-col justify-between shadow-2xl transition-all duration-300">
+        
+        <!-- ================= SOUND CONTROLS & WEB AUDIO SYNTHESIS ================= -->
+        <script>
+            // Advanced Audio Synthesizer Node (No outer asset dependencies)
+            let audioCtx = null;
+            let bgSynth = null;
+            let bgGainNode = null;
+            let isMuted = false;
+
+            function initAudio() {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+
+            function playSound(type) {
+                initAudio();
+                if (isMuted) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'click-heavy') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(250, now);
+                    osc.frequency.exponentialRampToValueAtTime(80, now + 0.15);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'alert') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(300, now + 0.1);
+                    osc.frequency.linearRampToValueAtTime(150, now + 0.2);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                }
+            }
+
+            function startAmbientHum() {
+                initAudio();
+                if (bgSynth) return;
+                
+                // Drone background noise
+                bgSynth = audioCtx.createOscillator();
+                bgGainNode = audioCtx.createGain();
+                
+                bgSynth.type = 'sine';
+                bgSynth.frequency.setValueAtTime(65, audioCtx.currentTime); // very low hum C2
+                
+                bgGainNode.gain.setValueAtTime(0.02, audioCtx.currentTime); // very soft
+                
+                bgSynth.connect(bgGainNode);
+                bgGainNode.connect(audioCtx.destination);
+                bgSynth.start();
+            }
+
+            function toggleMute() {
+                isMuted = !isMuted;
+                const muteBtn = document.getElementById('mute-btn');
+                if (isMuted) {
+                    muteBtn.innerHTML = '<i class="fa-solid fa-volume-mute text-red-500"></i>';
+                    if (bgGainNode) bgGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+                } else {
+                    muteBtn.innerHTML = '<i class="fa-solid fa-volume-high text-emerald-500"></i>';
+                    if (bgGainNode) bgGainNode.gain.setValueAtTime(0.02, audioCtx.currentTime);
+                }
+            }
+        </script>
+
+        <!-- ================= APPLICATION SCREENS ================= -->
+
+        <!-- 1. LOGIN SCREEN -->
+        <div id="login-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-white p-8">
+            <!-- Cinematic Background Light Stream -->
+            <div class="absolute -top-40 -left-40 w-96 h-96 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
+            <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-teal-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
+            
+            <div class="text-center max-w-2xl relative z-10">
+                <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-emerald-950/50 border border-emerald-500/30 text-emerald-400 font-tech text-sm tracking-wider mb-6 animate-bounce">
+                    <i class="fa-solid fa-microscope text-lg"></i> BIOLOGI LAB VIRTUAL FASE E
+                </div>
+                <h1 class="text-4xl md:text-5xl font-extrabold font-tech tracking-tight leading-tight mb-4">
+                    LAB MAYA <br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 glow-text-green">
+                        PENGAMATAN SEL HEWAN & TUMBUHAN
+                    </span>
+                </h1>
+                <p class="text-slate-400 text-sm md:text-base mb-8 max-w-lg mx-auto">
+                    Masuki ruang kendali laboratorium modern untuk meneliti, menganalisis struktur sel eukariotik secara langsung dengan mikroskop simulasi premium.
+                </p>
+                
+                <button onclick="showIdentityPopup()" class="group relative px-8 py-4 bg-emerald-500 text-slate-950 font-extrabold font-tech rounded-xl transition-all duration-300 transform hover:scale-105 hover:bg-emerald-400 glow-green active:scale-95">
+                    <span class="mr-2">MASUK LABORATORIUM</span>
+                    <i class="fa-solid fa-circle-play transition-transform duration-300 group-hover:translate-x-1"></i>
+                </button>
+            </div>
+            
+            <div class="absolute bottom-6 text-xs text-slate-500 flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-halved text-emerald-500"></i> Copyright © 2026 - Modular Direktorat SMA - Kemdikdasmen
+            </div>
+        </div>
+
+        <!-- 2. IDENTITY POPUP OVERLAY -->
+        <div id="identity-popup" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+            <div class="bg-white text-slate-900 rounded-2xl p-8 max-w-md w-full border-2 border-emerald-500 shadow-2xl relative">
+                <!-- Close Button -->
+                <button onclick="hideIdentityPopup()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-900 transition-colors">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+                
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 text-2xl">
+                        <i class="fa-solid fa-address-card"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold font-tech text-lg text-emerald-800">SELAMAT DATANG</h3>
+                        <p class="text-xs text-slate-500">Lengkapi identitas belajar Anda sebelum masuk.</p>
+                    </div>
+                </div>
+
+                <form id="identity-form" onsubmit="handleStartLearning(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1">Nama Lengkap</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="student-name" required placeholder="Masukkan nama lengkap Anda" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm font-semibold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1">Asal Sekolah</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-school absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="student-school" required placeholder="Masukkan nama sekolah Anda" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm font-semibold">
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50 rounded-lg p-3 text-[11px] text-emerald-700 leading-relaxed flex gap-2">
+                        <i class="fa-solid fa-circle-info mt-0.5 text-base"></i>
+                        <span>Dengan menekan tombol di bawah, aplikasi akan masuk ke mode <strong>Layar Penuh (Full Screen)</strong> demi kenyamanan pengamatan optimal.</span>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 bg-emerald-600 text-white font-tech font-bold rounded-xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-500 hover:shadow-emerald-500/30 transition-all flex items-center justify-center gap-2">
+                        <span>MULAI BELAJAR</span>
+                        <i class="fa-solid fa-rocket"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+
+        <!-- ================= MAIN DASHBOARD (LAB MAYA) ================= -->
+        <!-- HEADER PANEL -->
+        <header class="glass-panel border-b border-emerald-500/20 px-6 py-3 flex items-center justify-between z-20">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-microscope text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-sm md:text-base text-emerald-800 font-tech tracking-tight leading-tight">LAB MAYA BIOLOGI SEL</h2>
+                    <p class="text-[10px] text-slate-500 font-medium">SMA Fase E - Kurikulum Merdeka</p>
+                </div>
+            </div>
+
+            <!-- TAB NAVIGATION -->
+            <div class="flex items-center bg-slate-100 rounded-lg p-1 space-x-1">
+                <button onclick="switchTab('teori')" id="tab-teori" class="tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 bg-emerald-600 text-white">
+                    Teori
+                </button>
+                <button onclick="switchTab('prosedur')" id="tab-prosedur" class="tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 text-slate-600 hover:bg-slate-200">
+                    Prosedur
+                </button>
+                <button onclick="switchTab('simulasi')" id="tab-simulasi" class="tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 text-slate-600 hover:bg-slate-200">
+                    Simulasi
+                </button>
+                <button onclick="switchTab('lkpd')" id="tab-lkpd" class="tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 text-slate-600 hover:bg-slate-200">
+                    LKPD
+                </button>
+                <button onclick="switchTab('pengembang')" id="tab-pengembang" class="tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 text-slate-600 hover:bg-slate-200">
+                    Pengembang
+                </button>
+            </div>
+
+            <!-- CONTROLS & SCALE -->
+            <div class="flex items-center gap-2">
+                <button id="mute-btn" onclick="toggleMute(); playSound('click')" class="w-9 h-9 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition-colors flex items-center justify-center shadow-inner" title="Mute/Unmute Suara">
+                    <i class="fa-solid fa-volume-high text-emerald-500"></i>
+                </button>
+                <button onclick="toggleFullScreen(); playSound('click')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 text-xs font-tech font-bold flex items-center gap-1.5 transition-colors">
+                    <i class="fa-solid fa-expand"></i> Layar Penuh
+                </button>
+                <!-- LOGOUT BUTTON -->
+                <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-tech font-bold flex items-center gap-1.5 transition-colors" title="Keluar ke Halaman Depan">
+                    <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT BLOCK -->
+        <div class="flex-1 flex overflow-hidden">
+            
+            <!-- LEFT NAVIGATION SIDEBAR -->
+            <aside class="w-72 bg-slate-50 border-r border-emerald-500/10 flex flex-col justify-between p-4 z-10 shrink-0">
+                
+                <!-- Student Profile Badge -->
+                <div class="bg-gradient-to-br from-emerald-800 to-teal-900 rounded-xl p-4 text-white shadow-lg relative overflow-hidden mb-3">
+                    <div class="absolute -right-6 -bottom-6 w-20 h-20 bg-white/10 rounded-full"></div>
+                    <div class="flex items-center gap-3 relative z-10">
+                        <div class="w-10 h-10 rounded-full bg-emerald-400 text-emerald-950 font-bold flex items-center justify-center border-2 border-emerald-300">
+                            <span id="profile-initial">S</span>
+                        </div>
+                        <div class="overflow-hidden">
+                            <p class="text-xs text-emerald-300 font-bold uppercase tracking-wider">PESERTA DIDIK</p>
+                            <h4 id="profile-name" class="font-extrabold text-sm truncate">Siswa Cerdas</h4>
+                            <p id="profile-school" class="text-[10px] text-emerald-200/90 truncate">SMA Negeri Mandiri</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guide Menu Button -->
+                <button onclick="showLabGuide()" class="w-full bg-emerald-100/80 hover:bg-emerald-200/80 border border-emerald-200 text-emerald-800 rounded-xl p-3 text-xs font-bold flex items-center justify-between mb-3 transition-all">
+                    <span class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-question text-emerald-600"></i>
+                        <span>PETUNJUK BELAJAR</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+
+                <!-- MISI SELECTION (Missions List) -->
+                <div class="flex-1 flex flex-col min-h-0">
+                    <h3 class="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-2">MISI PENGAMATAN SEL</h3>
+                    <div class="flex-1 overflow-y-auto space-y-2 pr-1" id="missions-container">
+                        
+                        <!-- Mission 1: Epitel Mulut -->
+                        <button onclick="selectMission(1)" id="mission-btn-1" class="mission-btn w-full text-left p-3 rounded-xl border-2 transition-all flex items-start gap-3 bg-white border-emerald-500/20 hover:border-emerald-400">
+                            <div class="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-virus-covid"></i>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold text-emerald-600 uppercase tracking-widest">MISI 1 (SEL HEWAN)</span>
+                                <h4 class="font-extrabold text-xs text-slate-800 leading-tight">Epitel Mulut Manusia</h4>
+                                <p class="text-[9px] text-slate-400 mt-0.5">Menganalisis sel pipi bagian dalam.</p>
+                            </div>
+                        </button>
+
+                        <!-- Mission 2: Sel Darah Manusia -->
+                        <button onclick="selectMission(2)" id="mission-btn-2" class="mission-btn w-full text-left p-3 rounded-xl border-2 transition-all flex items-start gap-3 bg-white border-transparent hover:border-emerald-300">
+                            <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-droplet"></i>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-widest">MISI 2 (SEL HEWAN)</span>
+                                <h4 class="font-extrabold text-xs text-slate-800 leading-tight">Sel Darah Manusia</h4>
+                                <p class="text-[9px] text-slate-400 mt-0.5">Menganalisis eritrosit & leukosit.</p>
+                            </div>
+                        </button>
+
+                        <!-- Mission 3: Bawang Merah -->
+                        <button onclick="selectMission(3)" id="mission-btn-3" class="mission-btn w-full text-left p-3 rounded-xl border-2 transition-all flex items-start gap-3 bg-white border-transparent hover:border-emerald-300">
+                            <div class="w-8 h-8 rounded-lg bg-fuchsia-100 text-fuchsia-600 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-seedling"></i>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-widest">MISI 3 (SEL TUMBUHAN)</span>
+                                <h4 class="font-extrabold text-xs text-slate-800 leading-tight">Sel Bawang Merah</h4>
+                                <p class="text-[9px] text-slate-400 mt-0.5">Dinding sel bawang (Allium cepa).</p>
+                            </div>
+                        </button>
+
+                        <!-- Mission 4: Stomata Rhoeo discolor -->
+                        <button onclick="selectMission(4)" id="mission-btn-4" class="mission-btn w-full text-left p-3 rounded-xl border-2 transition-all flex items-start gap-3 bg-white border-transparent hover:border-emerald-300">
+                            <div class="w-8 h-8 rounded-lg bg-teal-100 text-teal-600 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-leaf"></i>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold text-slate-400 uppercase tracking-widest">MISI 4 (SEL TUMBUHAN)</span>
+                                <h4 class="font-extrabold text-xs text-slate-800 leading-tight">Stomata Rhoeo Discolor</h4>
+                                <p class="text-[9px] text-slate-400 mt-0.5">Mengamati celah pertukaran gas daun.</p>
+                            </div>
+                        </button>
+
+                    </div>
+                </div>
+
+                <!-- Worksheet/LKPD Exercise Guide Mini Button -->
+                <button onclick="switchTab('lkpd'); playSound('click-heavy')" class="mt-3 w-full bg-slate-800 text-emerald-400 hover:bg-slate-700 rounded-xl p-3 text-xs font-bold flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-solid fa-file-signature"></i>
+                    <span>ISI LEMBAR KERJA (LKPD)</span>
+                </button>
+
+            </aside>
+
+            <!-- MIDDLE CONTAINER FOR ACTIVE CONTENT -->
+            <main class="flex-1 bg-white p-6 overflow-y-auto relative no-scrollbar">
+
+                <!-- 1. TEORI CONTENT -->
+                <div id="content-teori" class="tab-content block space-y-6">
+                    <div class="border-b-2 border-emerald-500/20 pb-4">
+                        <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full tracking-wider font-tech">LANDASAN ILMIAH</span>
+                        <h1 class="text-2xl font-extrabold text-slate-800 mt-2">Dasar Teori: Sel Hewan dan Sel Tumbuhan</h1>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-6 leading-relaxed text-sm">
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-base text-emerald-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Definisi Sel
+                            </h3>
+                            <p class="text-slate-600">
+                                Sel merupakan unit struktural dan fungsional terkecil dari makhluk hidup. Seluruh aktivitas hidup makhluk hidup dikendalikan dan dilaksanakan di dalam sel. Berdasarkan ada tidaknya membran inti, sel dibedakan menjadi prokariotik dan eukariotik. Hewan dan tumbuhan tersusun atas sel-sel eukariotik multiseluler.
+                            </p>
+                            <div class="bg-slate-50 border-l-4 border-emerald-500 p-4 rounded-r-xl">
+                                <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1">Misi Pengamatan Hewan</h4>
+                                <ul class="list-disc pl-4 text-xs text-slate-600 space-y-1">
+                                    <li><strong>Epitel Mulut:</strong> Mewakili sel epitel pipih berlapis, mudah diamati intinya menggunakan pewarna iodin/metilen biru.</li>
+                                    <li><strong>Sel Darah:</strong> Sel eritrosit berbentuk bikonkaf tanpa inti sel, sedangkan leukosit memiliki variasi nukleus.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-base text-emerald-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Perbedaan Utama Sel Hewan & Tumbuhan
+                            </h3>
+                            <p class="text-slate-600">
+                                Perbedaan fungsional paling mendasar dikarenakan tumbuhan melakukan fotosintesis dan membutuhkan sokongan mekanis yang kuat untuk tumbuh tegak.
+                            </p>
+                            <div class="bg-slate-50 border-l-4 border-emerald-500 p-4 rounded-r-xl">
+                                <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1">Misi Pengamatan Tumbuhan</h4>
+                                <ul class="list-disc pl-4 text-xs text-slate-600 space-y-1">
+                                    <li><strong>Bawang Merah:</strong> Memiliki dinding sel yang kaku membentuk grid teratur serta nukleus yang besar.</li>
+                                    <li><strong>Stomata Rhoeo Discolor:</strong> Mengamati sel penjaga (guard cells) berbentuk seperti ginjal yang menyusun celah stomata dengan pigmen antosianin ungu.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Diagram Perbandingan Teori -->
+                    <div class="bg-emerald-50/50 rounded-2xl p-6 border border-emerald-500/10 flex items-center justify-around gap-6">
+                        <div class="text-center">
+                            <h4 class="font-bold text-emerald-800 text-sm mb-2">Karakteristik Sel Hewan</h4>
+                            <div class="bg-white px-6 py-4 rounded-xl border border-emerald-500/20 text-xs space-y-1 text-slate-600">
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Tidak Memiliki Dinding Sel</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Tidak Memiliki Plastida/Kloroplas</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Vakuola Berukuran Kecil / Tidak Ada</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Memiliki Lisosom & Sentrosom</p>
+                            </div>
+                        </div>
+                        <div class="h-16 w-0.5 bg-emerald-500/20"></div>
+                        <div class="text-center">
+                            <h4 class="font-bold text-emerald-800 text-sm mb-2">Karakteristik Sel Tumbuhan</h4>
+                            <div class="bg-white px-6 py-4 rounded-xl border border-emerald-500/20 text-xs space-y-1 text-slate-600">
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Memiliki Dinding Sel (Selulosa)</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Memiliki Plastida (Kloroplas)</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Vakuola Berukuran Besar & Sentral</p>
+                                <p><i class="fa-solid fa-circle text-emerald-500 mr-1.5 text-[8px]"></i> Tidak Memiliki Sentrosom</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. PROSEDUR CONTENT -->
+                <div id="content-prosedur" class="tab-content hidden space-y-6">
+                    <div class="border-b-2 border-emerald-500/20 pb-4">
+                        <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full tracking-wider font-tech">INSTRUKSI KERJA</span>
+                        <h1 class="text-2xl font-extrabold text-slate-800 mt-2">Prosedur Pengamatan Laboratorium</h1>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-4 text-xs">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center flex flex-col items-center">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500 text-white font-tech font-bold flex items-center justify-center mb-3 text-lg shadow-md shadow-emerald-500/20">1</div>
+                            <h4 class="font-bold text-slate-800 mb-1">Siapkan Preparat</h4>
+                            <p class="text-slate-500 leading-relaxed">Letakkan sayatan tipis bawang merah atau sampel epitel mulut pada kaca preparat steril.</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center flex flex-col items-center">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500 text-white font-tech font-bold flex items-center justify-center mb-3 text-lg shadow-md shadow-emerald-500/20">2</div>
+                            <h4 class="font-bold text-slate-800 mb-1">Pewarnaan</h4>
+                            <p class="text-slate-500 leading-relaxed">Teteskan setetes pewarna iodin/metilen biru, lalu tutup perlahan menggunakan kaca penutup (cover glass).</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center flex flex-col items-center">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500 text-white font-tech font-bold flex items-center justify-center mb-3 text-lg shadow-md shadow-emerald-500/20">3</div>
+                            <h4 class="font-bold text-slate-800 mb-1">Pilih Perbesaran</h4>
+                            <p class="text-slate-500 leading-relaxed">Letakkan meja preparat. Mulai dari lensa okuler 5x dan lensa objektif 4x untuk menemukan fokus awal.</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center flex flex-col items-center">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500 text-white font-tech font-bold flex items-center justify-center mb-3 text-lg shadow-md shadow-emerald-500/20">4</div>
+                            <h4 class="font-bold text-slate-800 mb-1">Putar Fokus</h4>
+                            <p class="text-slate-500 leading-relaxed">Gunakan sekrup pengatur kasar & halus sampai mendapatkan kontras ketajaman sel terbaik.</p>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Guide on Focus Tuning -->
+                    <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-5 flex gap-4 items-center">
+                        <div class="w-12 h-12 rounded-xl bg-yellow-500 text-white flex items-center justify-center shrink-0 text-2xl">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-yellow-800 text-sm">Tips Penting dalam Simulasi:</h4>
+                            <p class="text-xs text-yellow-700 leading-relaxed mt-1">
+                                Pada tab <strong>Simulasi</strong>, pastikan Anda menyesuaikan parameter <strong>Lensa Okuler</strong> dan <strong>Lensa Objektif</strong> di menu samping. Anda wajib menggerakkan penggeser <strong>Fokus Kasar (Coarse Focus)</strong> dan <strong>Fokus Halus (Fine Focus)</strong> agar struktur sel terlihat sangat tajam dan detail!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. SIMULASI CONTENT (THE HEART OF THE IMMERSIVE LAB) -->
+                <div id="content-simulasi" class="tab-content hidden h-full flex flex-col justify-between">
+                    
+                    <div class="grid grid-cols-12 gap-6 h-full items-stretch">
+                        
+                        <!-- Control Panel (Left column) -->
+                        <div class="col-span-4 bg-slate-50 rounded-2xl p-4 border border-emerald-500/10 flex flex-col justify-between space-y-4">
+                            
+                            <div>
+                                <h3 class="font-tech font-bold text-emerald-800 text-xs tracking-wider uppercase mb-3 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-sliders text-emerald-600"></i> KENDALI OPTIK & MEKANIS
+                                </h3>
+
+                                <!-- Lens Settings -->
+                                <div class="space-y-3 bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+                                            Lensa Okuler
+                                        </label>
+                                        <div class="grid grid-cols-3 gap-1">
+                                            <button onclick="setOkuler(5)" id="ok-5" class="py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100">5x</button>
+                                            <button onclick="setOkuler(10)" id="ok-10" class="py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600">10x</button>
+                                            <button onclick="setOkuler(12.5)" id="ok-12" class="py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100">12.5x</button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+                                            Lensa Objektif
+                                        </label>
+                                        <div class="grid grid-cols-4 gap-1">
+                                            <button onclick="setObjektif(4)" id="obj-4" class="py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100">4x</button>
+                                            <button onclick="setObjektif(10)" id="obj-10" class="py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600">10x</button>
+                                            <button onclick="setObjektif(40)" id="obj-40" class="py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100">40x</button>
+                                            <button onclick="setObjektif(100)" id="obj-100" class="py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100">100x</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Focus Controls -->
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex justify-between text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+                                        <span>Fokus Kasar (Coarse)</span>
+                                        <span id="val-coarse" class="text-emerald-600 font-tech">50%</span>
+                                    </div>
+                                    <input type="range" id="slider-coarse" min="0" max="100" value="50" oninput="adjustFocus()" 
+                                           class="w-full accent-emerald-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+                                        <span>Fokus Halus (Fine)</span>
+                                        <span id="val-fine" class="text-emerald-600 font-tech">50%</span>
+                                    </div>
+                                    <input type="range" id="slider-fine" min="0" max="100" value="50" oninput="adjustFocus()" 
+                                           class="w-full accent-emerald-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg">
+                                </div>
+                            </div>
+
+                            <!-- Mechanical Stage Controls (X, Y Navigation) -->
+                            <div class="bg-white p-3 rounded-xl border border-slate-200/60">
+                                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-2 text-center">
+                                    Geser Posisi Preparat (X / Y)
+                                </label>
+                                <div class="grid grid-cols-3 gap-2 max-w-[120px] mx-auto">
+                                    <div></div>
+                                    <button onclick="moveStage('up')" class="w-8 h-8 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 flex items-center justify-center active:scale-95 transition-all"><i class="fa-solid fa-chevron-up text-xs"></i></button>
+                                    <div></div>
+                                    <button onclick="moveStage('left')" class="w-8 h-8 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 flex items-center justify-center active:scale-95 transition-all"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                                    <button onclick="resetStage()" class="w-8 h-8 rounded bg-slate-200 text-slate-700 hover:bg-emerald-500 hover:text-white flex items-center justify-center text-[10px] font-bold" title="Reset Posisi">R</button>
+                                    <button onclick="moveStage('right')" class="w-8 h-8 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 flex items-center justify-center active:scale-95 transition-all"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                                    <div></div>
+                                    <button onclick="moveStage('down')" class="w-8 h-8 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 flex items-center justify-center active:scale-95 transition-all"><i class="fa-solid fa-chevron-down text-xs"></i></button>
+                                    <div></div>
+                                </div>
+                            </div>
+
+                            <!-- Light / Condenser Intensity -->
+                            <div>
+                                <div class="flex justify-between text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+                                    <span>Diafragma / Intensitas Cahaya</span>
+                                    <span id="val-light" class="text-emerald-600 font-tech">80%</span>
+                                </div>
+                                <input type="range" id="slider-light" min="20" max="150" value="80" oninput="adjustLight()" 
+                                       class="w-full accent-emerald-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg">
+                            </div>
+
+                            <!-- Reset Lab Button -->
+                            <button onclick="resetSimulasi()" class="w-full py-2 border-2 border-dashed border-red-200 text-red-500 hover:bg-red-50 hover:border-red-500 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors">
+                                <i class="fa-solid fa-rotate-left"></i> RESET SIMULASI
+                            </button>
+
+                        </div>
+
+                        <!-- Microscope Screen Display (Right columns) -->
+                        <div class="col-span-8 flex flex-col justify-between items-center bg-slate-900 rounded-2xl p-4 border border-slate-700 relative overflow-hidden">
+                            
+                            <!-- Calibration Overlay Data info -->
+                            <div class="absolute top-6 left-6 z-10 flex flex-col gap-1.5 bg-slate-950/80 backdrop-blur-md px-3 py-2 rounded-xl text-[10px] font-tech text-emerald-400 border border-emerald-500/20">
+                                <div>TOTAL PERBESARAN: <span id="total-magnification" class="text-white font-extrabold">100x</span></div>
+                                <div>POSISI STAGE: X: <span id="pos-x" class="text-white font-extrabold">0</span>, Y: <span id="pos-y" class="text-white font-extrabold">0</span></div>
+                                <div class="flex items-center gap-1">STATUS: <span id="focus-status" class="text-rose-400 animate-pulse">BURAM</span></div>
+                            </div>
+
+                            <!-- REAL CIRCULAR MICROSCOPE VIEWPORT -->
+                            <div class="flex-1 w-full flex items-center justify-center relative">
+                                <!-- Microscope circular eyepiece frame -->
+                                <div class="w-80 h-80 rounded-full border-[12px] border-slate-950 bg-slate-950 relative overflow-hidden shadow-[inset_0_0_40px_rgba(0,0,0,0.95),0_10px_25px_rgba(0,0,0,0.5)] flex items-center justify-center">
+                                    <!-- Circular masked slide viewport -->
+                                    <div id="slide-viewport" class="absolute w-full h-full transition-transform duration-100 ease-out flex items-center justify-center rounded-full overflow-hidden" style="clip-path: circle(50% at 50% 50%);">
+                                        <canvas id="lens-canvas" class="w-full h-full bg-slate-950 rounded-full"></canvas>
+                                    </div>
+                                    <!-- Fine glass hairline focus effect pointer (Reticle) -->
+                                    <div class="absolute inset-0 pointer-events-none flex items-center justify-center rounded-full">
+                                        <div class="w-full h-[1px] bg-emerald-500/20 absolute"></div>
+                                        <div class="h-full w-[1px] bg-emerald-500/20 absolute"></div>
+                                        <div class="w-6 h-6 rounded-full border border-emerald-500/30 absolute"></div>
+                                        <div class="w-24 h-24 rounded-full border border-dashed border-emerald-500/10 absolute"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Active Mission Description Label -->
+                            <div class="w-full text-center py-2 px-4 bg-slate-950/90 rounded-xl border border-emerald-500/20 flex items-center justify-between text-xs">
+                                <span class="text-slate-400">Preparat Aktif:</span>
+                                <span id="active-preparat-name" class="font-extrabold text-emerald-400 uppercase tracking-wider">Epitel Mulut Manusia</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                                    <span class="font-bold text-slate-200">LIVE FEED</span>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- 4. LKPD CONTENT -->
+                <div id="content-lkpd" class="tab-content hidden space-y-6">
+                    <div class="border-b-2 border-emerald-500/20 pb-4 flex justify-between items-end">
+                        <div>
+                            <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full tracking-wider font-tech">EVALUASI KOMPETENSI</span>
+                            <h1 class="text-2xl font-extrabold text-slate-800 mt-2">Lembar Kerja Peserta Didik (LKPD)</h1>
+                        </div>
+                        <div class="bg-slate-100 rounded-xl px-4 py-2 text-right border border-slate-200">
+                            <span class="block text-[10px] font-extrabold text-slate-400">SKOR ANDA</span>
+                            <span id="lkpd-score" class="font-tech font-bold text-lg text-emerald-600">0 / 100</span>
+                        </div>
+                    </div>
+
+                    <!-- LKPD Questions Container -->
+                    <div class="space-y-6 max-w-3xl mx-auto">
+                        
+                        <!-- Question 1 -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                            <h4 class="font-bold text-sm text-slate-800">
+                                1. Manakah organel berikut yang selalu ditemukan pada sel bawang merah, tetapi absen (tidak ada) pada sel epitel mulut?
+                            </h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q1" value="A" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>A. Inti Sel (Nukleus)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q1" value="B" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>B. Dinding Sel & Kloroplas</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q1" value="C" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>C. Membran Sel</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q1" value="D" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>D. Mitokondria</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Question 2 -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                            <h4 class="font-bold text-sm text-slate-800">
+                                2. Mengapa sel epitel pipi bagian dalam (mulut) tidak memiliki struktur berbentuk kotak kokoh seperti sel bawang merah?
+                            </h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q2" value="A" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>A. Karena sel hewan tidak memiliki dinding sel berbahan selulosa</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q2" value="B" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>B. Karena sel hewan mengandung terlalu banyak air</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q2" value="C" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>C. Karena sel hewan hanya bisa diamati pada perbesaran 1000x</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q2" value="D" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>D. Karena sel hewan tidak memiliki klorofil</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Question 3 -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                            <h4 class="font-bold text-sm text-slate-800">
+                                3. Struktur berbentuk celah lonjong pada epidermis daun *Rhoeo discolor* yang diapit oleh dua sel penjaga disebut:
+                            </h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q3" value="A" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>A. Trikoma</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q3" value="B" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>B. Kutikula lilin</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q3" value="C" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>C. Stomata</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q3" value="D" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>D. Kloroplas bebas</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Question 4 -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                            <h4 class="font-bold text-sm text-slate-800">
+                                4. Jika Anda menggunakan lensa Okuler 10x dan lensa Objektif 40x, berapakah perbesaran total spesimen sel yang Anda lihat?
+                            </h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q4" value="A" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>A. 50x</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q4" value="B" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>B. 400x</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q4" value="C" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>C. 100x</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 bg-white hover:bg-emerald-50 rounded-xl border border-slate-200 cursor-pointer transition-colors text-xs font-semibold">
+                                    <input type="radio" name="q4" value="D" class="accent-emerald-600" onchange="calculateLKPDScore()">
+                                    <span>D. 1000x</span>
+                                </label>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="flex justify-center pt-4">
+                        <button onclick="submitLKPD()" class="px-8 py-3 bg-emerald-600 text-white font-tech font-bold rounded-xl shadow-lg hover:bg-emerald-500 transition-colors">
+                            <i class="fa-solid fa-paper-plane mr-2"></i> KUMPULKAN JAWABAN LKPD
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- 5. PENGEMBANG CONTENT -->
+                <div id="content-pengembang" class="tab-content hidden space-y-6">
+                    <div class="border-b-2 border-emerald-500/20 pb-4">
+                        <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full tracking-wider font-tech">TIM PENYUSUN</span>
+                        <h1 class="text-2xl font-extrabold text-slate-800 mt-2">Tentang Pengembang & Media</h1>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 max-w-2xl mx-auto flex items-center gap-6">
+                        <div class="w-32 h-32 rounded-2xl bg-gradient-to-tr from-emerald-500 to-emerald-700 flex items-center justify-center text-white text-5xl shrink-0 shadow-lg">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <div class="space-y-3 flex-1">
+                            <h3 class="font-extrabold text-xl text-slate-800">Media Lab Maya Interaktif SMA</h3>
+                            <p class="text-xs text-emerald-700 font-tech font-bold uppercase tracking-wider">Materi: Biologi Sel (Fase E Kelas X/XI)</p>
+                            
+                            <!-- Updated Developer Identity -->
+                            <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-2 shadow-sm">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-user-tie text-emerald-600"></i>
+                                    <span class="text-sm text-slate-700"><strong>Nama Pengembang:</strong> Irfan Dani, S. Pd</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-building-columns text-emerald-600"></i>
+                                    <span class="text-xs text-slate-600"><strong>Asal Sekolah:</strong> SMA Negeri 1 Labuhan Haji, Kabupaten Aceh Selatan</span>
+                                </div>
+                            </div>
+
+                            <p class="text-xs text-slate-500 leading-relaxed">
+                                Media pembelajaran ini dikembangkan untuk memfasilitasi kebutuhan praktikum mandiri tanpa terkendala ketersediaan mikroskop fisik atau bahan preparat basah di sekolah.
+                            </p>
+                            <div class="pt-2 text-xs text-slate-400">
+                                <p><i class="fa-solid fa-copyright text-emerald-500"></i> 2026 - Modular - Direktorat SMA - Kemdikdasmen.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+
+        </div>
+
+        <!-- ================= BOT ASISTEN AI PANEL (FOOTER) ================= -->
+        <footer class="glass-panel border-t border-emerald-500/20 px-6 py-3.5 flex items-center justify-between z-20 shrink-0">
+            <div class="flex items-center gap-3 w-2/3">
+                <!-- Glowing Robot Icon -->
+                <div class="w-12 h-12 rounded-xl bg-slate-900 border border-emerald-500/50 flex items-center justify-center text-emerald-400 relative glow-green shrink-0">
+                    <div class="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-slate-900 flex items-center justify-center">
+                        <div class="w-1.5 h-1.5 bg-white rounded-full animate-ping"></div>
+                    </div>
+                    <i class="fa-solid fa-robot text-2xl"></i>
+                </div>
+                <div>
+                    <h5 class="text-xs font-tech font-extrabold text-emerald-800 flex items-center gap-1.5">
+                        <span>ASISTEN AI: R-900</span>
+                        <span class="px-1.5 py-0.5 bg-emerald-500 text-slate-950 text-[8px] font-bold rounded">ONLINE</span>
+                    </h5>
+                    <!-- AI Assistant Speech Bubbles -->
+                    <p id="ai-bubble" class="text-xs text-slate-600 font-medium italic mt-0.5 leading-relaxed">
+                        "Selamat datang! Saya siap memandu Anda mengamati sel hewan dan tumbuhan. Silakan pilih Misi Pengamatan di panel kiri."
+                    </p>
+                </div>
+            </div>
+
+            <!-- Context Info / Quick Help -->
+            <div id="quick-tip-box" class="bg-emerald-50 text-emerald-800 px-4 py-2 rounded-xl border border-emerald-500/15 text-xs text-right leading-relaxed max-w-xs">
+                <span class="block font-bold text-[10px] uppercase text-emerald-600 tracking-wider">PETUNJUK CEPAT</span>
+                Gerakkan slider fokus jika spesimen terlihat samar-samar!
+            </div>
+        </footer>
+
+        <!-- Guide Modal Dialog overlay -->
+        <div id="guide-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+            <div class="bg-white text-slate-900 rounded-2xl p-6 max-w-lg w-full border-2 border-emerald-500 shadow-2xl relative">
+                <button onclick="hideLabGuide()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-900 transition-colors">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+                <div class="flex items-center gap-3 mb-4">
+                    <i class="fa-solid fa-circle-question text-emerald-600 text-2xl"></i>
+                    <h3 class="font-extrabold font-tech text-emerald-800 text-lg">PETUNJUK KERJA PRAKTIKUM</h3>
+                </div>
+                <div class="text-xs space-y-3 text-slate-600 leading-relaxed max-h-96 overflow-y-auto pr-1">
+                    <p><strong>Langkah 1:</strong> Pilih preparat yang ingin Anda teliti dari navigasi kiri (Misi 1 sampai Misi 4).</p>
+                    <p><strong>Langkah 2:</strong> Pilih perpaduan Lensa Okuler (5x, 10x, 12.5x) dan Lensa Objektif (4x, 10x, 40x, 100x).</p>
+                    <p><strong>Langkah 3:</strong> Atur ketajaman optik! Geser slider <strong>Fokus Kasar (Coarse Focus)</strong> lalu haluskan dengan <strong>Fokus Halus (Fine Focus)</strong> sampai status berubah menjadi <span class="text-emerald-600 font-bold">FOKUS TAJAM</span>.</p>
+                    <p><strong>Langkah 4:</strong> Jika posisi sel meleset ke samping, klik panah mekanik (X / Y) untuk memposisikan letak sel tepat di tengah.</p>
+                    <p><strong>Langkah 5:</strong> Buka tab <strong>LKPD</strong> untuk menguji pemahaman Anda, isi seluruh soal, dan kumpulkan nilainya!</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= JAVASCRIPT LOGIC ================= -->
+    <script>
+        // Core State Variables
+        let currentMission = 1;
+        let selectedOkuler = 10;
+        let selectedObjektif = 10;
+        let sliderCoarse = 50;
+        let sliderFine = 50;
+        let stageX = 0;
+        let stageY = 0;
+        let lightIntensity = 80;
+
+        // Perfect configuration to achieve ideal focus per mission
+        const targetFocus = {
+            1: { coarse: 40, fine: 65 }, // Mouth Epithelium
+            2: { coarse: 60, fine: 35 }, // Human Blood
+            3: { coarse: 30, fine: 75 }, // Red Onion
+            4: { coarse: 70, fine: 45 }  // Stomata Rhoeo Discolor
+        };
+
+        const canvas = document.getElementById('lens-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Initial launch & setup
+        window.addEventListener('resize', adaptLayout);
+        window.onload = function() {
+            adaptLayout();
+            // Default setup for canvas dimensions
+            canvas.width = 300;
+            canvas.height = 300;
+            drawCells();
+        }
+
+        // Keep 16:9 Aspect Ratio and prevent layout distortions
+        function adaptLayout() {
+            const wrapper = document.getElementById('viewport-wrapper');
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+            
+            const targetRatio = 16 / 9;
+            const currentRatio = windowWidth / windowHeight;
+            
+            if (currentRatio > targetRatio) {
+                // Window is wider than 16:9
+                wrapper.style.width = `${windowHeight * targetRatio}px`;
+                wrapper.style.height = `${windowHeight}px`;
+            } else {
+                // Window is taller than 16:9
+                wrapper.style.width = `${windowWidth}px`;
+                wrapper.style.height = `${windowWidth / targetRatio}px`;
+            }
+        }
+
+        // Modal triggers
+        function showIdentityPopup() {
+            playSound('click');
+            document.getElementById('identity-popup').classList.remove('hidden');
+        }
+
+        function hideIdentityPopup() {
+            playSound('click');
+            document.getElementById('identity-popup').classList.add('hidden');
+        }
+
+        function showLabGuide() {
+            playSound('click');
+            document.getElementById('guide-modal').classList.remove('hidden');
+        }
+
+        function hideLabGuide() {
+            playSound('click');
+            document.getElementById('guide-modal').classList.add('hidden');
+        }
+
+        // Full Screen Toggle Action
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Gagal memuat layar penuh: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // Logout Flow (Return to main login screen)
+        function logout() {
+            playSound('click-heavy');
+            // Hide the application main interface by un-hiding the login screen overlays
+            document.getElementById('login-screen').classList.remove('hidden');
+            // Clean up profile values
+            document.getElementById('student-name').value = '';
+            document.getElementById('student-school').value = '';
+            
+            // Exit fullscreen if active
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+            
+            resetSimulasi();
+        }
+
+        // Handle User Login & Start Learning
+        function handleStartLearning(e) {
+            e.preventDefault();
+            const name = document.getElementById('student-name').value;
+            const school = document.getElementById('student-school').value;
+            
+            if (!name || !school) return;
+
+            // Set Profile
+            document.getElementById('profile-name').innerText = name;
+            document.getElementById('profile-school').innerText = school;
+            document.getElementById('profile-initial').innerText = name.charAt(0).toUpperCase();
+
+            // Transition UI
+            document.getElementById('identity-popup').classList.add('hidden');
+            document.getElementById('login-screen').classList.add('hidden');
+            
+            // Auto Trigger Fullscreen and Ambient Synth Audio Loop
+            toggleFullScreen();
+            startAmbientHum();
+            playSound('success');
+
+            // Switch to main Simulation tab initially for best onboarding experience
+            switchTab('simulasi');
+            triggerAITip("Halo " + name + "! Silakan amati preparat Anda. Mulailah mengatur lensa serta sekrup pemutar fokus.");
+        }
+
+        // Switch Active Tabs
+        function switchTab(tabId) {
+            playSound('click');
+            
+            // Hide all tab content
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            // Remove active classes from buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 text-slate-600 hover:bg-slate-200";
+            });
+
+            // Show active tab
+            document.getElementById(`content-${tabId}`).classList.remove('hidden');
+            // Style active button
+            document.getElementById(`tab-${tabId}`).className = "tab-btn px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 bg-emerald-600 text-white";
+
+            if (tabId === 'simulasi') {
+                drawCells();
+            }
+        }
+
+        // Interactive Missions
+        function selectMission(missionNum) {
+            playSound('click-heavy');
+            currentMission = missionNum;
+            
+            // Update selected buttons UI
+            document.querySelectorAll('.mission-btn').forEach((btn, idx) => {
+                if (idx + 1 === missionNum) {
+                    btn.classList.add('border-emerald-500');
+                    btn.classList.remove('border-transparent');
+                } else {
+                    btn.classList.remove('border-emerald-500');
+                    btn.classList.add('border-transparent');
+                }
+            });
+
+            // Update Labels
+            const preparatLabels = {
+                1: "Epitel Mulut Manusia",
+                2: "Sel Darah Manusia",
+                3: "Sel Bawang Merah",
+                4: "Stomata Rhoeo Discolor"
+            };
+            document.getElementById('active-preparat-name').innerText = preparatLabels[missionNum];
+
+            // Trigger AI customized reaction text
+            const aiComments = {
+                1: "Anda sedang mengamati Epitel Mulut. Carilah inti sel (nukleus) yang berwarna biru kehitaman akibat pewarnaan metilen.",
+                2: "Sel Darah Manusia sangat unik. Lihat bentuk eritrosit yang bikonkaf bulat tanpa inti sel.",
+                3: "Sel bawang merah memiliki dinding sel yang kaku membentuk formasi batu bata tersusun rapi.",
+                4: "Stomata Rhoeo Discolor menyuguhkan sel penutup berwarna ungu indah yang membuka/menutup celah udara."
+            };
+            triggerAITip(aiComments[missionNum]);
+
+            resetStage();
+            drawCells();
+        }
+
+        // Optical Configuration Setters
+        function setOkuler(val) {
+            playSound('click');
+            selectedOkuler = val;
+            
+            // Switch UI states
+            document.getElementById('ok-5').className = val === 5 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+            document.getElementById('ok-10').className = val === 10 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+            document.getElementById('ok-12').className = val === 12.5 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+
+            updateMagnification();
+        }
+
+        function setObjektif(val) {
+            playSound('click');
+            selectedObjektif = val;
+
+            // Switch UI states
+            document.getElementById('obj-4').className = val === 4 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+            document.getElementById('obj-10').className = val === 10 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+            document.getElementById('obj-40').className = val === 40 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+            document.getElementById('obj-100').className = val === 100 ? "py-1 text-xs font-bold rounded border transition-all text-white bg-emerald-600 border-emerald-600" : "py-1 text-xs font-bold rounded border transition-all text-slate-600 bg-slate-50 hover:bg-slate-100";
+
+            updateMagnification();
+        }
+
+        function updateMagnification() {
+            const total = selectedOkuler * selectedObjektif;
+            document.getElementById('total-magnification').innerText = `${total}x`;
+            drawCells();
+        }
+
+        // Mechanical and Optical Adjustments
+        function adjustFocus() {
+            sliderCoarse = parseInt(document.getElementById('slider-coarse').value);
+            sliderFine = parseInt(document.getElementById('slider-fine').value);
+
+            document.getElementById('val-coarse').innerText = `${sliderCoarse}%`;
+            document.getElementById('val-fine').innerText = `${sliderFine}%`;
+
+            drawCells();
+        }
+
+        function moveStage(direction) {
+            playSound('click');
+            const step = 5;
+            if (direction === 'up') stageY -= step;
+            if (direction === 'down') stageY += step;
+            if (direction === 'left') stageX -= step;
+            if (direction === 'right') stageX += step;
+
+            document.getElementById('pos-x').innerText = stageX;
+            document.getElementById('pos-y').innerText = stageY;
+
+            drawCells();
+        }
+
+        // Reset stage coordinates
+        function resetStage() {
+            stageX = 0;
+            stageY = 0;
+            document.getElementById('pos-x').innerText = "0";
+            document.getElementById('pos-y').innerText = "0";
+            drawCells();
+        }
+
+        function adjustLight() {
+            lightIntensity = parseInt(document.getElementById('slider-light').value);
+            document.getElementById('val-light').innerText = `${lightIntensity}%`;
+            drawCells();
+        }
+
+        function resetSimulasi() {
+            playSound('click-heavy');
+            setOkuler(10);
+            setObjektif(10);
+            document.getElementById('slider-coarse').value = 50;
+            document.getElementById('slider-fine').value = 50;
+            document.getElementById('slider-light').value = 80;
+            adjustFocus();
+            adjustLight();
+            resetStage();
+        }
+
+        // AI Message Prompter
+        function triggerAITip(msg) {
+            document.getElementById('ai-bubble').innerText = `"${msg}"`;
+        }
+
+        // Calculate and Determine Focus blur factor based on scientific target values
+        function calculateFocusAccuracy() {
+            const targets = targetFocus[currentMission];
+            const distCoarse = Math.abs(sliderCoarse - targets.coarse);
+            const distFine = Math.abs(sliderFine - targets.fine);
+            
+            // Total blur factor
+            const totalBlur = (distCoarse * 0.4) + (distFine * 0.15);
+            return totalBlur;
+        }
+
+        // Draw Microscope view programmatically on Canvas
+        function drawCells() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate blur
+            const blur = calculateFocusAccuracy();
+            const statusEl = document.getElementById('focus-status');
+            
+            if (blur < 2.5) {
+                statusEl.innerText = "FOKUS TAJAM";
+                statusEl.className = "text-emerald-400 font-extrabold";
+            } else if (blur < 8) {
+                statusEl.innerText = "HAMPIR FOKUS";
+                statusEl.className = "text-yellow-400 animate-pulse";
+            } else {
+                statusEl.innerText = "BURAM";
+                statusEl.className = "text-rose-500";
+            }
+
+            // Apply focus blur filter to draw operations
+            ctx.filter = `blur(${Math.max(0, blur / 2)}px) brightness(${lightIntensity / 100})`;
+
+            // Determine zoom level multipliers
+            const baseScale = (selectedOkuler * selectedObjektif) / 100;
+
+            // Coordinate translations based on mechanical stage values
+            ctx.save();
+            ctx.translate((canvas.width / 2) + stageX, (canvas.height / 2) + stageY);
+            ctx.scale(baseScale, baseScale);
+
+            // Paint Specimen Backgrounds
+            if (currentMission === 1) {
+                drawEpithelMulut();
+            } else if (currentMission === 2) {
+                drawSelDarah();
+            } else if (currentMission === 3) {
+                drawSelBawang();
+            } else if (currentMission === 4) {
+                drawStomata();
+            }
+
+            ctx.restore();
+        }
+
+        // SPECIMEN VECTOR RENDERERS (Clean scientifically-sound procedural generation)
+
+        // 1. Mouth Epithelium (Animal Cells: irregular shapes, nucleus)
+        function drawEpithelMulut() {
+            ctx.fillStyle = "rgba(180, 210, 245, 0.45)"; // Metilen biru stain look
+            ctx.strokeStyle = "rgba(70, 110, 220, 0.7)";
+            ctx.lineWidth = 1.5;
+
+            // Generate scattered cells
+            const cells = [
+                { x: -30, y: -20, r: 40 },
+                { x: 35, y: 15, r: 35 },
+                { x: -10, y: 40, r: 38 }
+            ];
+
+            cells.forEach(c => {
+                ctx.beginPath();
+                // Create custom irregular cell membrane path
+                for (let a = 0; a < Math.PI * 2; a += 0.4) {
+                    const offset = Math.sin(a * 4) * 4;
+                    const rx = c.x + (c.r + offset) * Math.cos(a);
+                    const ry = c.y + (c.r + offset) * Math.sin(a);
+                    if (a === 0) ctx.moveTo(rx, ry);
+                    else ctx.lineTo(rx, ry);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Draw central nucleus (Metilen Blue colors dark center)
+                ctx.beginPath();
+                ctx.arc(c.x + 3, c.y - 2, 7, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(40, 60, 150, 0.9)";
+                ctx.fill();
+            });
+        }
+
+        // 2. Human Blood (Animal Cells: bikonkaf red cells & nucleated white cells)
+        function drawSelDarah() {
+            // Background Plasma
+            ctx.fillStyle = "rgba(253, 242, 242, 0.8)";
+            ctx.fillRect(-150, -150, 300, 300);
+
+            // Red Blood Cells (Eritrosit) - No nucleus, bikonkaf ring look
+            const rbc = [
+                { x: -50, y: -40 }, { x: -20, y: -60 }, { x: 30, y: -50 },
+                { x: -60, y: 10 }, { x: 10, y: 20 }, { x: 60, y: -10 },
+                { x: -20, y: 60 }, { x: 40, y: 50 }, { x: -5, y: -15 }
+            ];
+
+            rbc.forEach(cell => {
+                // outer ring
+                ctx.beginPath();
+                ctx.arc(cell.x, cell.y, 16, 0, Math.PI * 2);
+                ctx.fillStyle = "#f87171";
+                ctx.fill();
+                // inner thin center (biconcave depth effect)
+                ctx.beginPath();
+                ctx.arc(cell.x, cell.y, 8, 0, Math.PI * 2);
+                ctx.fillStyle = "#fee2e2";
+                ctx.fill();
+            });
+
+            // White Blood Cell (Leukosit) - Larger, has lobed nucleus
+            ctx.beginPath();
+            ctx.arc(-15, -30, 22, 0, Math.PI * 2);
+            ctx.fillStyle = "#e0e7ff";
+            ctx.strokeStyle = "#818cf8";
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+
+            // Lobed Nucleus
+            ctx.beginPath();
+            ctx.arc(-20, -32, 6, 0, Math.PI * 2);
+            ctx.arc(-10, -25, 7, 0, Math.PI * 2);
+            ctx.fillStyle = "#4338ca";
+            ctx.fill();
+        }
+
+        // 3. Red Onion (Plant cells: rigid grid system, large central vacuole, nuclei)
+        function drawSelBawang() {
+            ctx.fillStyle = "rgba(240, 190, 220, 0.4)"; // Iodin/safranin stain tint
+            ctx.strokeStyle = "rgba(180, 50, 120, 0.8)";
+            ctx.lineWidth = 2;
+
+            // Draw grid of brick-like plant cells
+            const rows = [-80, -30, 20, 70];
+            const cols = [-100, -20, 60, 140];
+
+            rows.forEach((y, rIdx) => {
+                cols.forEach((x) => {
+                    const shiftX = (rIdx % 2) * 20; // brick stagger offset
+                    ctx.beginPath();
+                    ctx.rect(x + shiftX, y, 75, 45);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Nuclear Dot
+                    ctx.beginPath();
+                    ctx.arc(x + shiftX + 20, y + 20, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(120, 20, 70, 0.85)";
+                    ctx.fill();
+                });
+            });
+        }
+
+        // 4. Stomata Rhoeo Discolor (Plant cells: Anthocyanin purple pigment + guard cells)
+        function drawStomata() {
+            // Epitel Cell background (hexagonal shapes with purple pigment)
+            ctx.fillStyle = "rgba(216, 180, 254, 0.5)"; // Anthocyanin purple coloring
+            ctx.strokeStyle = "rgba(147, 51, 234, 0.6)";
+            ctx.lineWidth = 1.5;
+
+            // Draw custom puzzle pattern cells
+            for (let i = -2; i < 3; i++) {
+                for (let j = -2; j < 3; j++) {
+                    ctx.beginPath();
+                    ctx.rect(i * 55, j * 55, 52, 52);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            }
+
+            // Center: Draw guard cells (two kidney shapes) forming the stomatal pore
+            ctx.save();
+            ctx.scale(1.2, 1.2);
+
+            // Guard Cell Left
+            ctx.beginPath();
+            ctx.ellipse(-10, 0, 12, 22, Math.PI / 12, 0, Math.PI * 2);
+            ctx.fillStyle = "#86efac";
+            ctx.strokeStyle = "#15803d";
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+
+            // Guard Cell Right
+            ctx.beginPath();
+            ctx.ellipse(10, 0, 12, 22, -Math.PI / 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Pore center hole
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 4, 15, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+            ctx.fill();
+
+            // Chloroplast green dots on guard cells
+            ctx.fillStyle = "#166534";
+            const dots = [-12, -6, 6, 12];
+            dots.forEach(offset => {
+                ctx.beginPath();
+                ctx.arc(-8, offset, 2, 0, Math.PI * 2);
+                ctx.arc(8, offset, 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        // ================= LKPD LOGIC & GRADING SYSTEM =================
+
+        const lkpdAnswers = {
+            q1: "B",
+            q2: "A",
+            q3: "C",
+            q4: "B"
+        };
+
+        function calculateLKPDScore() {
+            let correctCount = 0;
+            const keys = Object.keys(lkpdAnswers);
+
+            keys.forEach(key => {
+                const selected = document.querySelector(`input[name="${key}"]:checked`);
+                if (selected && selected.value === lkpdAnswers[key]) {
+                    correctCount++;
+                }
+            });
+
+            const finalScore = Math.round((correctCount / keys.length) * 100);
+            document.getElementById('lkpd-score').innerText = `${finalScore} / 100`;
+            
+            if (finalScore === 100) {
+                document.getElementById('lkpd-score').className = "font-tech font-bold text-lg text-emerald-600 animate-bounce";
+            } else {
+                document.getElementById('lkpd-score').className = "font-tech font-bold text-lg text-slate-700";
+            }
+            return finalScore;
+        }
+
+        function submitLKPD() {
+            initAudio();
+            const name = document.getElementById('student-name').value || "Siswa Cerdas";
+            const finalScore = calculateLKPDScore();
+
+            if (finalScore === 100) {
+                playSound('success');
+                triggerAITip("Luar biasa, " + name + "! Anda berhasil menjawab seluruh soal LKPD dengan nilai sempurna 100!");
+            } else {
+                playSound('alert');
+                triggerAITip("Wah " + name + ", skor Anda adalah " + finalScore + ". Periksa kembali jawaban Anda pada materi pengamatan sel!");
+            }
+        }
+    </script>
+</body>
+</html>
